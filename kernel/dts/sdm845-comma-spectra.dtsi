@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Camera-only nodes from cameras-spectra-mainline-andi, 391dedc767d9.
 
 #include <dt-bindings/clock/qcom,camcc-sdm845.h>
 #include <dt-bindings/clock/qcom,gcc-sdm845.h>

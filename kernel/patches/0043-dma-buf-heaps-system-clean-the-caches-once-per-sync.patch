@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Adeeb Shihadeh <adeebshihadeh@gmail.com>
+From: Adeeb Shihadeh <adeeb@comma.ai>
 Date: Sat, 26 Dec 2026 20:40:00 -0800
 Subject: [PATCH] dma-buf: heaps: system: clean the caches once per sync
 

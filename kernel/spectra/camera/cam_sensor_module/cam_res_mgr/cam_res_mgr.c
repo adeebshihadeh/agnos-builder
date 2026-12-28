@@ -306,10 +306,6 @@ int cam_res_mgr_gpio_request(struct device *dev, uint gpio,
 	 */
 	if (!found) {
 		rc = gpio_request_one(gpio, flags, label);
-                if(rc==0 && gpio==69){
-                 CAM_ERR(CAM_RES, "gpio %d:%s request successly",
-                                gpio, label);
-                }
 		if (rc) {
 			CAM_ERR(CAM_RES, "gpio %d:%s request fails",
 				gpio, label);

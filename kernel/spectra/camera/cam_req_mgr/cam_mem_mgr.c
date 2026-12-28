@@ -17,7 +17,7 @@
  *
  * Mainline removed ION entirely. The in-kernel consumer side of the dma-buf
  * *heaps* framework (dma_heap_find / dma_heap_buffer_alloc) is NOT exported for
- * built-in drivers (dma_heap_buffer_alloc() is static in
+ * drivers (dma_heap_buffer_alloc() is static in
  * drivers/dma-buf/dma-heap.c and only yields a userspace fd; there is no
  * heap-by-name lookup for kernel consumers). So for the KERNEL-side allocations
  * (cam_mem_mgr_request_mem / reserve_memory_region / alloc_and_map) this file

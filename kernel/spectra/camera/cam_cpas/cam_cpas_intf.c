@@ -334,12 +334,7 @@ int cam_cpas_register_client(
 
 	if (!CAM_CPAS_INTF_INITIALIZED()) {
 		/*
-		 * CPAS (cam-cpas) and its clients (csiphy/cci/isp/ipe/bps/
-		 * fd/jpeg/...) all probe via deferred probe in an unspecified order.
-		 * A client that registers before CPAS finished probing must retry, not
-		 * fail permanently. Return -EPROBE_DEFER so the driver core re-probes
-		 * the client once cam-cpas is up. On 4.9 the initcall order guaranteed
-		 * CPAS-first; on mainline this is the correct mechanism.
+		 * CPAS may not have probed yet: its clients probe again later.
 		 */
 		CAM_DBG(CAM_CPAS, "cpas intf not initialized yet, defer client");
 		return -EPROBE_DEFER;

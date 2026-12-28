@@ -69,7 +69,7 @@
 		regulator-name = "lcd3v3";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
-		gpio = <&pm8998_gpios 13 GPIO_ACTIVE_HIGH>;
+		gpio = <&pm8998_gpios 13 GPIO_ACTIVE_LOW>;
 		regulator-boot-on;
 	};
 

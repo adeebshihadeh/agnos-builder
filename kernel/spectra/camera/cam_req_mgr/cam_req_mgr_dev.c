@@ -577,13 +577,8 @@ int cam_register_subdev(struct cam_subdev *csd)
 
 	if (g_dev.state != true) {
 		/*
-		 * The camera root device (g_dev) is brought up in
-		 * cam_req_mgr_late_init() at late_initcall time, but the HW subdev
-		 * drivers (csiphy/cpas/cci/isp/...) probe earlier at device_initcall
-		 * time. Return -EPROBE_DEFER (not -ENODEV) so the driver core retries
-		 * their probe after the root device is ready, instead of failing them
-		 * permanently. On 4.9 the initcall timing happened to line up; on
-		 * mainline deferred probe is the correct mechanism.
+		 * The camera root device (g_dev) may not be up yet: probe
+		 * again later.
 		 */
 		CAM_DBG(CAM_CRM, "camera root device not ready yet, defer");
 		return -EPROBE_DEFER;
@@ -616,14 +611,9 @@ int cam_register_subdev(struct cam_subdev *csd)
 	g_dev.count++;
 
 	/*
-	 * The legacy code REFUSED registering a devnode-backed subdev
-	 * once cam_dev_mgr_create_subdev_nodes() had run ("dynamic node not
-	 * allowed"). That assumed every HW subdev probed before the late_initcall.
-	 * On mainline, deferred probe means cam-isp/jpeg/fd register AFTER node
-	 * creation, so they'd be refused and their probe would fail — and their
-	 * subdev /dev nodes would never appear. Instead, if nodes were already
-	 * created, create this new subdev's node now. v4l2_device_register_subdev_
-	 * nodes() is idempotent (skips subdevs that already have sd->devnode).
+	 * A subdev whose probe was deferred can register after
+	 * cam_dev_mgr_create_subdev_nodes() ran: create its node now.
+	 * v4l2_device_register_subdev_nodes() skips the ones that have one.
 	 */
 	if (g_dev.subdev_nodes_created &&
 		(csd->sd_flags & V4L2_SUBDEV_FL_HAS_DEVNODE)) {

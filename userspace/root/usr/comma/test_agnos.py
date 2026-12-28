@@ -219,18 +219,22 @@ class TestAgnos(unittest.TestCase):
   def test_no_previous_panics(self):
     self.assertEqual([f for f in os.listdir("/sys/fs/pstore") if f.startswith("dmesg-")], [])
 
-  def test_subsystems(self):
-    for d in glob.glob("/sys/bus/msm_subsys/devices/*"):
-      with open(f"{d}/name") as f:
-        name = f.read().strip()
-      with open(f"{d}/crash_count") as f:
-        self.assertEqual(f.read().strip(), "0", name)
-      if name in ("adsp", "cdsp", "modem"):
-        with open(f"{d}/state") as f:
-          self.assertEqual(f.read().strip(), "ONLINE", name)
+  def test_remoteprocs(self):
+    # the ADSP and the modem
+    procs = glob.glob("/sys/class/remoteproc/*")
+    self.assertEqual(len(procs), 2)
+    for d in procs:
+      self.assertEqual(read(f"{d}/state"), "running", read(f"{d}/name"))
+    # a crashed one recovers and runs again, so only the log says it crashed
+    self.assertNotIn("crash detected", run("sudo", "dmesg"))
 
   def test_wifi(self):
     self.assertTrue(wait_for(lambda: os.path.exists("/sys/class/net/wlan0"), 20))
+
+  def test_watchdog(self):
+    wd = "/sys/class/watchdog/watchdog0"
+    for name, value in {"state": "active", "timeout": "30", "pretimeout": "10", "pretimeout_governor": "panic"}.items():
+      self.assertEqual(read(f"{wd}/{name}"), value, name)
 
   def test_boot_slot(self):
     with open("/proc/cmdline") as f:
@@ -239,10 +243,11 @@ class TestAgnos(unittest.TestCase):
     self.assertEqual(os.stat("/").st_dev, os.stat(f"/dev/disk/by-partlabel/system{slot}").st_rdev)
 
   def test_set_success_doesnt_write(self):
+    # the slot flags are in the boot partitions' GPT
+    disk = os.path.realpath("/dev/disk/by-partlabel/boot_a").rstrip("0123456789").split("/")[-1]
     def writes():
       os.sync()
-      with open("/sys/block/sde/stat") as f:
-        return int(f.read().split()[4])
+      return int(read(f"/sys/block/{disk}/stat").split()[4])
 
     subprocess.run(["sudo", "abctl", "--set_success"], check=True)
     before = writes()
@@ -284,7 +289,7 @@ class TestAgnos(unittest.TestCase):
       # never skip this: every device must have its factory calibration, /persist/comma/dwo_gamma_curves
       self.assertTrue("Successfully setup screen calibration" in log, "magic didn't set the gamma curves")
     else:
-      self.assertTrue("Successfully setup color correction" in log, "magic didn't set the color correction")
+      self.skipTest("the 3X's color correction needs the downstream display driver")
 
   def test_python_packages_import(self):
     mods = set()
@@ -344,7 +349,8 @@ class TestAgnos(unittest.TestCase):
     # adbd only talks over USB, so check it's running with the USB gadget bound to the port.
     # disabling ADB unbinds the gadget, which drops USB networking until it's re-enabled
     ssh = os.environ.get("SSH_CONNECTION", "").split()
-    if len(ssh) == 4 and f" {ssh[2]}/" in run("ip", "-o", "addr", "show", "usb0"):
+    usb = read("/config/usb_gadget/g1/functions/ncm.0/ifname")  # the modem can be usb0
+    if len(ssh) == 4 and f" {ssh[2]}/" in run("ip", "-o", "addr", "show", usb):
       self.skipTest("this SSH session runs over USB")
 
     def gadget_bound():

@@ -4,9 +4,10 @@ set -euo pipefail
 # The COMMA backend of comma-deps-raylib 6.0.0.1.post112 (cffi and nanobind
 # bindings), built from the commaai/dependencies revision that published it,
 # with raylib.patch for the mainline display and touchscreen. Only the
-# backend's two extension modules are kept: the Dockerfile puts them over the
-# PyPI wheel's and the UI apps' copies, which present through the downstream
-# kernel's ION and rotator.
+# backend's two extension modules and its static library, which openpilot's
+# installers link, are kept: the Dockerfile puts them over the PyPI wheel's and
+# the UI apps' copies, which present through the downstream kernel's ION and
+# rotator.
 dependencies_rev=82b884ed7b53fce868ee37bb685675d58a07003f
 raylib_rev=b9dd5bb71f83ea1c3d32a7ba5a8ec9e211983679
 patch=/tmp/agnos/raylib.patch
@@ -42,6 +43,7 @@ RAYLIB_BACKEND=comma /tmp/raylib-venv/bin/pip wheel -q --no-deps --no-build-isol
 mkdir -p "$output/doc"
 python3 -m zipfile -e /tmp/raylib-wheel/*.whl /tmp/raylib-wheel/files
 cp /tmp/raylib-wheel/files/*.data/purelib/raylib/_raylib_cffi_comma.abi3.so \
+  /tmp/raylib-wheel/files/*.data/purelib/raylib/install/lib/libraylib_comma.a \
   /tmp/raylib-wheel/files/*.data/purelib/raylib_nb/_raylib_comma.abi3.so "$output/"
 cp "$patch" raylib-src/LICENSE "$output/doc/"
 cat > "$output/doc/SOURCES" <<EOF

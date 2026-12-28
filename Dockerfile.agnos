@@ -121,6 +121,7 @@ RUN tar -xJf /usr/comma/agnos-apps.tar.xz -C /usr/comma --no-same-permissions &&
 COPY --from=agnos-compiler-raylib /tmp/agnos/raylib/ /tmp/agnos/raylib/
 RUN site=$XDG_DATA_HOME/venv/lib/python3.12/site-packages && \
     cp /tmp/agnos/raylib/_raylib_cffi_comma.abi3.so $site/raylib/ && \
+    cp /tmp/agnos/raylib/libraylib_comma.a $site/raylib/install/lib/ && \
     cp /tmp/agnos/raylib/_raylib_comma.abi3.so $site/raylib_nb/ && \
     cp /tmp/agnos/raylib/_raylib_comma.abi3.so /usr/comma/agnos-apps/raylib_nb/_raylib_comma.so && \
     cp -r /tmp/agnos/raylib/doc /usr/share/doc/comma-deps-raylib && \

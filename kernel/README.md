@@ -6,7 +6,7 @@ boot image format are those used by the rest of AGNOS.
 
 ## Layout
 
-- `linux`: the linux-stable v7.3.1 tag, unmodified.
+- `linux`: the linux-stable v7.3.11 tag, unmodified.
 - `spectra`: the Spectra camera driver, built as an out-of-tree module. Its
   README covers where it came from.
 - `vidc`: the msm_vidc video encoder and decoder driver, also built as an
@@ -42,7 +42,7 @@ so rebuilds are incremental. It produces `output/boot.img`, plus the
 installs into the system image.
 
 The modules, including `spectra_camera.ko` and `msm-vidc.ko`, ship in `system.img`, not
-`boot.img`. Every build has the same release string (`7.3.1-agnos`), so a
+`boot.img`. Every build has the same release string (`7.3.11-agnos`), so a
 kernel loads modules from another build without complaint. Flash `boot.img` and
 `system.img` from the same build. `./flash_kernel.sh` on its own is only safe
 when the kernel pin, patches and config are unchanged, e.g. after DTS-only

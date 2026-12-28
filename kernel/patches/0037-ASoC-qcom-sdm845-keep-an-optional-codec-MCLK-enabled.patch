@@ -30,7 +30,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 6 insertions(+)
 
 diff --git a/sound/soc/qcom/sdm845.c b/sound/soc/qcom/sdm845.c
-index 3cc53cd4eb..4a5cbcd799 100644
+index e55581957e..bed95ced6f 100644
 --- a/sound/soc/qcom/sdm845.c
 +++ b/sound/soc/qcom/sdm845.c
 @@ -4,6 +4,7 @@
@@ -41,7 +41,7 @@ index 3cc53cd4eb..4a5cbcd799 100644
  #include <linux/module.h>
  #include <linux/platform_device.h>
  #include <sound/core.h>
-@@ -576,6 +577,7 @@ static int sdm845_snd_platform_probe(struct platform_device *pdev)
+@@ -586,6 +587,7 @@ static int sdm845_snd_platform_probe(struct platform_device *pdev)
  	struct snd_soc_card *card;
  	struct sdm845_snd_data *data;
  	struct device *dev = &pdev->dev;
@@ -49,7 +49,7 @@ index 3cc53cd4eb..4a5cbcd799 100644
  	int ret;
  
  	card = devm_kzalloc(dev, sizeof(*card), GFP_KERNEL);
-@@ -587,6 +589,10 @@ static int sdm845_snd_platform_probe(struct platform_device *pdev)
+@@ -597,6 +599,10 @@ static int sdm845_snd_platform_probe(struct platform_device *pdev)
  	if (!data)
  		return -ENOMEM;
  

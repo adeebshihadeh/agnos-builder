@@ -18,7 +18,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 19 insertions(+)
 
 diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
-index 1b01a1447f..fc29aa1021 100644
+index 9ffabbeef0..5180c2d989 100644
 --- a/drivers/power/supply/qcom_smbx.c
 +++ b/drivers/power/supply/qcom_smbx.c
 @@ -301,6 +301,9 @@
@@ -31,7 +31,7 @@ index 1b01a1447f..fc29aa1021 100644
  #define DCIN_AICL_REF_SEL_CFG				0x481
  #define DCIN_CONT_AICL_THRESHOLD_CFG_MASK		GENMASK(5, 0)
  
-@@ -1070,6 +1073,22 @@ static int smb_init_hw(struct smb_chip *chip)
+@@ -1078,6 +1081,22 @@ static int smb_init_hw(struct smb_chip *chip)
  					     __func__, i);
  	}
  

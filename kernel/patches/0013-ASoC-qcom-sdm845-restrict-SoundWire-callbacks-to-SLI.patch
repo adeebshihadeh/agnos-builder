@@ -17,14 +17,14 @@ secondary MI2S capture in hw_params along with playback.
 Fixes: 8fdb030fe283 ("ASoC: qcom: sc7280: make use of common helpers")
 Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
 ---
- sound/soc/qcom/sdm845.c | 22 +++++++++++++++++-----
- 1 file changed, 17 insertions(+), 5 deletions(-)
+ sound/soc/qcom/sdm845.c | 21 ++++++++++++++++-----
+ 1 file changed, 16 insertions(+), 5 deletions(-)
 
 diff --git a/sound/soc/qcom/sdm845.c b/sound/soc/qcom/sdm845.c
-index 6843ab8ba0..cc8452474f 100644
+index a777b3b837..3c341de676 100644
 --- a/sound/soc/qcom/sdm845.c
 +++ b/sound/soc/qcom/sdm845.c
-@@ -211,6 +211,7 @@ static int sdm845_snd_hw_params(struct snd_pcm_substream *substream,
+@@ -212,6 +212,7 @@ static int sdm845_snd_hw_params(struct snd_pcm_substream *substream,
  		break;
  	case QUATERNARY_MI2S_RX:
  	case SECONDARY_MI2S_RX:
@@ -32,7 +32,7 @@ index 6843ab8ba0..cc8452474f 100644
  		break;
  	default:
  		pr_err("%s: invalid dai id 0x%x\n", __func__, cpu_dai->id);
-@@ -408,13 +409,13 @@ static int sdm845_snd_startup(struct snd_pcm_substream *substream)
+@@ -411,13 +412,13 @@ static int sdm845_snd_startup(struct snd_pcm_substream *substream)
  		}
  		break;
  	case SLIMBUS_0_RX...SLIMBUS_6_TX:
@@ -48,16 +48,15 @@ index 6843ab8ba0..cc8452474f 100644
  }
  
  static void  sdm845_snd_shutdown(struct snd_pcm_substream *substream)
-@@ -455,6 +456,8 @@ static void  sdm845_snd_shutdown(struct snd_pcm_substream *substream)
- 		}
- 		break;
- 	case SLIMBUS_0_RX...SLIMBUS_6_TX:
-+		qcom_snd_sdw_shutdown(substream);
-+		break;
- 	case QUATERNARY_MI2S_RX:
+@@ -467,6 +468,7 @@ static void  sdm845_snd_shutdown(struct snd_pcm_substream *substream)
  		break;
  
-@@ -463,7 +466,6 @@ static void  sdm845_snd_shutdown(struct snd_pcm_substream *substream)
+ 	case SLIMBUS_0_RX...SLIMBUS_6_TX:
++		qcom_snd_sdw_shutdown(substream);
+ 		break;
+ 
+ 	default:
+@@ -474,7 +476,6 @@ static void  sdm845_snd_shutdown(struct snd_pcm_substream *substream)
  		break;
  	}
  
@@ -65,7 +64,7 @@ index 6843ab8ba0..cc8452474f 100644
  }
  
  static int sdm845_snd_prepare(struct snd_pcm_substream *substream)
-@@ -472,7 +474,12 @@ static int sdm845_snd_prepare(struct snd_pcm_substream *substream)
+@@ -483,7 +484,12 @@ static int sdm845_snd_prepare(struct snd_pcm_substream *substream)
  	struct sdm845_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
  	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
  
@@ -79,7 +78,7 @@ index 6843ab8ba0..cc8452474f 100644
  }
  
  static int sdm845_snd_hw_free(struct snd_pcm_substream *substream)
-@@ -481,7 +488,12 @@ static int sdm845_snd_hw_free(struct snd_pcm_substream *substream)
+@@ -492,7 +498,12 @@ static int sdm845_snd_hw_free(struct snd_pcm_substream *substream)
  	struct sdm845_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
  	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
  

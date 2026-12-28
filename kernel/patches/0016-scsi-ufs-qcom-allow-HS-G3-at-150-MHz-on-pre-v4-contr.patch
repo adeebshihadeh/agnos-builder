@@ -36,10 +36,10 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 7 insertions(+)
 
 diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
-index 954be9343f..89a3ca0657 100644
+index e013d96213..3f269e6572 100644
 --- a/drivers/ufs/host/ufs-qcom.c
 +++ b/drivers/ufs/host/ufs-qcom.c
-@@ -2497,6 +2497,7 @@ static unsigned long ufs_qcom_opp_freq_to_clk_freq(struct ufs_hba *hba,
+@@ -2503,6 +2503,7 @@ static unsigned long ufs_qcom_opp_freq_to_clk_freq(struct ufs_hba *hba,
  
  static u32 ufs_qcom_freq_to_gear_speed(struct ufs_hba *hba, unsigned long freq)
  {
@@ -47,7 +47,7 @@ index 954be9343f..89a3ca0657 100644
  	u32 gear = UFS_HS_DONT_CHANGE;
  	unsigned long unipro_freq;
  
-@@ -2515,6 +2516,12 @@ static u32 ufs_qcom_freq_to_gear_speed(struct ufs_hba *hba, unsigned long freq)
+@@ -2521,6 +2522,12 @@ static u32 ufs_qcom_freq_to_gear_speed(struct ufs_hba *hba, unsigned long freq)
  		gear = UFS_HS_G3;
  		break;
  	case 150000000:

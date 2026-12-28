@@ -30,7 +30,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  create mode 100644 drivers/gpu/drm/panel/panel-dwo-do0200fat07.c
 
 diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
-index cbdf7b8f7f..463ae03553 100644
+index 67fc671341..12688d166d 100644
 --- a/drivers/gpu/drm/panel/Kconfig
 +++ b/drivers/gpu/drm/panel/Kconfig
 @@ -137,6 +137,18 @@ config DRM_PANEL_CHIPWEALTH_CH13726A

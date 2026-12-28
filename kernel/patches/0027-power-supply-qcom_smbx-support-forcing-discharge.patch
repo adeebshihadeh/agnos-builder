@@ -40,7 +40,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 130 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
-index 283a22d4ca..1b01a1447f 100644
+index 4b9a703584..9ffabbeef0 100644
 --- a/drivers/power/supply/qcom_smbx.c
 +++ b/drivers/power/supply/qcom_smbx.c
 @@ -21,6 +21,7 @@
@@ -71,7 +71,7 @@ index 283a22d4ca..1b01a1447f 100644
  #define DC_ENG_SSUPPLY_CFG2				0x4C1
  #define ENG_SSUPPLY_IVREF_OTG_SS_MASK			GENMASK(2, 0)
  #define OTG_SS_SLOW					0x3
-@@ -388,6 +395,9 @@ struct smb_init_register {
+@@ -392,6 +399,9 @@ struct smb_init_register {
   * @usb_in_i_chan:	USB_IN current measurement channel
   * @usb_in_v_chan:	USB_IN voltage measurement channel
   * @chg_psy:		Charger power supply instance
@@ -81,7 +81,7 @@ index 283a22d4ca..1b01a1447f 100644
   */
  struct smb_chip {
  	struct device *dev;
-@@ -404,6 +414,10 @@ struct smb_chip {
+@@ -409,6 +419,10 @@ struct smb_chip {
  	struct iio_channel *usb_in_v_chan;
  
  	struct power_supply *chg_psy;
@@ -92,7 +92,7 @@ index 283a22d4ca..1b01a1447f 100644
  };
  
  static enum power_supply_property smb_properties[] = {
-@@ -416,6 +430,7 @@ static enum power_supply_property smb_properties[] = {
+@@ -421,6 +435,7 @@ static enum power_supply_property smb_properties[] = {
  	POWER_SUPPLY_PROP_HEALTH,
  	POWER_SUPPLY_PROP_ONLINE,
  	POWER_SUPPLY_PROP_USB_TYPE,
@@ -100,8 +100,8 @@ index 283a22d4ca..1b01a1447f 100644
  };
  
  static int smb_get_prop_usb_online(struct smb_chip *chip, int *val)
-@@ -658,6 +673,53 @@ static int smb_get_prop_health(struct smb_chip *chip, int *val)
- 	}
+@@ -657,6 +672,53 @@ static int smb_get_prop_health(struct smb_chip *chip, int *val)
+ 	return 0;
  }
  
 +/*
@@ -154,7 +154,7 @@ index 283a22d4ca..1b01a1447f 100644
  static int smb_get_property(struct power_supply *psy,
  			     enum power_supply_property psp,
  			     union power_supply_propval *val)
-@@ -687,6 +749,11 @@ static int smb_get_property(struct power_supply *psy,
+@@ -686,6 +748,11 @@ static int smb_get_property(struct power_supply *psy,
  		return smb_get_prop_health(chip, &val->intval);
  	case POWER_SUPPLY_PROP_USB_TYPE:
  		return smb_apsd_get_charger_type(chip, &val->intval);
@@ -166,7 +166,7 @@ index 283a22d4ca..1b01a1447f 100644
  	default:
  		dev_err(chip->dev, "invalid property: %d\n", psp);
  		return -EINVAL;
-@@ -700,11 +767,10 @@ static int smb_set_property(struct power_supply *psy,
+@@ -699,11 +766,10 @@ static int smb_set_property(struct power_supply *psy,
  	struct smb_chip *chip = power_supply_get_drvdata(psy);
  
  	switch (psp) {
@@ -180,7 +180,7 @@ index 283a22d4ca..1b01a1447f 100644
  	default:
  		dev_err(chip->dev, "No setter for property: %d\n", psp);
  		return -EINVAL;
-@@ -715,8 +781,8 @@ static int smb_property_is_writable(struct power_supply *psy,
+@@ -714,8 +780,8 @@ static int smb_property_is_writable(struct power_supply *psy,
  				     enum power_supply_property psp)
  {
  	switch (psp) {
@@ -190,7 +190,7 @@ index 283a22d4ca..1b01a1447f 100644
  		return 1;
  	default:
  		return 0;
-@@ -783,6 +849,8 @@ static const struct power_supply_desc smb_psy_desc = {
+@@ -788,6 +854,8 @@ static const struct power_supply_desc smb_psy_desc = {
  		     BIT(POWER_SUPPLY_USB_TYPE_CDP) |
  		     BIT(POWER_SUPPLY_USB_TYPE_DCP) |
  		     BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN),
@@ -199,7 +199,7 @@ index 283a22d4ca..1b01a1447f 100644
  	.properties = smb_properties,
  	.num_properties = ARRAY_SIZE(smb_properties),
  	.get_property = smb_get_property,
-@@ -927,6 +995,48 @@ static bool smb_typec_has_driver(struct smb_chip *chip)
+@@ -935,6 +1003,48 @@ static bool smb_typec_has_driver(struct smb_chip *chip)
  	return bound;
  }
  
@@ -248,7 +248,7 @@ index 283a22d4ca..1b01a1447f 100644
  static int smb_init_hw(struct smb_chip *chip)
  {
  	int rc, i;
-@@ -998,6 +1108,10 @@ static int smb_probe(struct platform_device *pdev)
+@@ -1022,6 +1132,10 @@ static int smb_probe(struct platform_device *pdev)
  	chip->dev = &pdev->dev;
  	chip->name = pdev->name;
  
@@ -259,7 +259,7 @@ index 283a22d4ca..1b01a1447f 100644
  	chip->regmap = dev_get_regmap(pdev->dev.parent, NULL);
  	if (!chip->regmap)
  		return dev_err_probe(chip->dev, -ENODEV,
-@@ -1019,10 +1133,22 @@ static int smb_probe(struct platform_device *pdev)
+@@ -1043,6 +1157,10 @@ static int smb_probe(struct platform_device *pdev)
  				     "Couldn't get usbin_i IIO channel\n");
  	}
  
@@ -267,7 +267,10 @@ index 283a22d4ca..1b01a1447f 100644
 +	if (rc < 0)
 +		return rc;
 +
- 	rc = smb_init_hw(chip);
+ 	rc = regmap_read(chip->regmap, chip->base + CHARGING_ENABLE_CMD,
+ 			 &charge_enable);
+ 	if (rc < 0)
+@@ -1059,6 +1177,14 @@ static int smb_probe(struct platform_device *pdev)
  	if (rc < 0)
  		return rc;
  

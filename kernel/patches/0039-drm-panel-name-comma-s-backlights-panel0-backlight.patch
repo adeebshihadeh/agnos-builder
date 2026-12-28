@@ -10,10 +10,10 @@ openpilot opens the backlight by the name the downstream kernel gave it.
  2 files changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/panel/panel-dwo-do0200fat07.c b/drivers/gpu/drm/panel/panel-dwo-do0200fat07.c
-index d0a88c3fa3..1f716597bf 100644
+index 7a210d5347..bdce877fcd 100644
 --- a/drivers/gpu/drm/panel/panel-dwo-do0200fat07.c
 +++ b/drivers/gpu/drm/panel/panel-dwo-do0200fat07.c
-@@ -420,7 +420,7 @@ dwo_do0200fat07_create_backlight(struct dwo_do0200fat07 *ctx)
+@@ -430,7 +430,7 @@ dwo_do0200fat07_create_backlight(struct dwo_do0200fat07 *ctx)
  		.max_brightness = 255,
  	};
  

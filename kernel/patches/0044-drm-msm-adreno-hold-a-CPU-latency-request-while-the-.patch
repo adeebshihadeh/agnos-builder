@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Adeeb Shihadeh <adeeb@comma.ai>
 Date: Sun, 27 Dec 2026 15:30:37 -0800
-Subject: [PATCH] drm/msm/adreno: hold a CPU latency request while the
- GPU is powered
+Subject: [PATCH] drm/msm/adreno: hold a CPU latency request while the GPU is
+ powered
 
 The CPUs reach their deepest idle state between the jobs of a compute
 workload, and waking up from it costs openpilot's driving model 2 ms of 32.
@@ -50,7 +50,7 @@ index 05c77fe27e..26017b6045 100644
  
  static void suspend_scheduler(struct msm_gpu *gpu)
 diff --git a/drivers/gpu/drm/msm/msm_gpu.h b/drivers/gpu/drm/msm/msm_gpu.h
-index d27d54bdb7..7544eb766e 100644
+index bc5b31eb1e..cf8e403dd9 100644
 --- a/drivers/gpu/drm/msm/msm_gpu.h
 +++ b/drivers/gpu/drm/msm/msm_gpu.h
 @@ -12,6 +12,7 @@

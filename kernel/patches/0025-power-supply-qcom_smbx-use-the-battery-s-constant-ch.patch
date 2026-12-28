@@ -19,7 +19,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 14 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/power/supply/qcom_smbx.c b/drivers/power/supply/qcom_smbx.c
-index f5ebf07886..8949b57a1f 100644
+index 8c6b7c46b8..46f11e0381 100644
 --- a/drivers/power/supply/qcom_smbx.c
 +++ b/drivers/power/supply/qcom_smbx.c
 @@ -74,6 +74,7 @@
@@ -30,7 +30,7 @@ index f5ebf07886..8949b57a1f 100644
  
  #define FLOAT_VOLTAGE_CFG				0x70
  #define FLOAT_VOLTAGE_SETTING_MASK			GENMASK(7, 0)
-@@ -882,7 +883,8 @@ static const struct smb_init_register smb_init_seq[] = {
+@@ -890,7 +891,8 @@ static const struct smb_init_register smb_init_seq[] = {
  	/*
  	 * This overrides all of the current limit options exposed to userspace
  	 * and prevents the device from pulling more than ~1A. This is done
@@ -40,10 +40,10 @@ index f5ebf07886..8949b57a1f 100644
  	 */
  	{ .addr = FAST_CHARGE_CURRENT_CFG,
  	  .mask = FAST_CHARGE_CURRENT_SETTING_MASK,
-@@ -1006,6 +1008,17 @@ static int smb_probe(struct platform_device *pdev)
- 	if (rc < 0)
+@@ -1064,6 +1066,17 @@ static int smb_probe(struct platform_device *pdev)
  		return dev_err_probe(chip->dev, rc, "Couldn't set vbat max\n");
  
+ skip_float_voltage:
 +	if (chip->batt_info->constant_charge_current_max_ua > 0) {
 +		rc = min(chip->batt_info->constant_charge_current_max_ua,
 +			 FAST_CHARGE_CURRENT_MAX_UA) / CURRENT_SCALE_FACTOR;

@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Adeeb Shihadeh <adeeb@comma.ai>
 Date: Sun, 27 Dec 2026 15:24:40 -0800
-Subject: [PATCH] iommu/arm-smmu-qcom: keep serving valid accesses after
- a fault on SDM845
+Subject: [PATCH] iommu/arm-smmu-qcom: keep serving valid accesses after a
+ fault on SDM845
 
 The firmware of the camera's ICP now and then reads an address that isn't
 mapped (the value of the system counter). Without HUPCF, its valid accesses

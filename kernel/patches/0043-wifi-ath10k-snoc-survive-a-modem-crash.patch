@@ -14,7 +14,7 @@ A modem crash during a scan took the whole SDM845 down, for two reasons:
    died of the XPU violation. Leave it assigned, like
    downstream. The RAM dump could only read it in between, so drop it.
 ---
- drivers/net/wireless/ath/ath10k/qmi.c  | 30 +++-------
+ drivers/net/wireless/ath/ath10k/qmi.c  | 30 +++------
  drivers/net/wireless/ath/ath10k/qmi.h  |  1 +
  drivers/net/wireless/ath/ath10k/snoc.c | 85 +++++++-------------------
  drivers/net/wireless/ath/ath10k/snoc.h |  1 +
@@ -41,7 +41,7 @@ index 26883de136..1fad2618a0 100644
  	return 0;
  
  err_unmap:
-@@ -108,17 +109,6 @@ err_unmap:
+@@ -108,17 +109,6 @@ static int ath10k_qmi_setup_msa_permissions(struct ath10k_qmi *qmi)
  	return ret;
  }
  

@@ -16,7 +16,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 10 insertions(+), 5 deletions(-)
 
 diff --git a/sound/soc/qcom/qdsp6/q6asm-dai.c b/sound/soc/qcom/qdsp6/q6asm-dai.c
-index 4f09fdd409..1e10e6a2df 100644
+index 2866fcf000..b3577fef0d 100644
 --- a/sound/soc/qcom/qdsp6/q6asm-dai.c
 +++ b/sound/soc/qcom/qdsp6/q6asm-dai.c
 @@ -90,7 +90,7 @@ static const struct snd_pcm_hardware q6asm_dai_hardware_capture = {
@@ -55,7 +55,7 @@ index 4f09fdd409..1e10e6a2df 100644
  			.channels_min = 1,				\
  			.channels_max = 4,				\
  			.rate_min =     8000,				\
-@@ -383,6 +383,11 @@ static int q6asm_dai_open(struct snd_soc_component *component,
+@@ -386,6 +386,11 @@ static int q6asm_dai_open(struct snd_soc_component *component,
  		return -EINVAL;
  	}
  
@@ -67,7 +67,7 @@ index 4f09fdd409..1e10e6a2df 100644
  	prtd = kzalloc_obj(*prtd);
  	if (prtd == NULL)
  		return -ENOMEM;
-@@ -506,7 +511,7 @@ static int q6asm_dai_hw_params(struct snd_soc_component *component,
+@@ -508,7 +513,7 @@ static int q6asm_dai_hw_params(struct snd_soc_component *component,
  	case SNDRV_PCM_FORMAT_S16_LE:
  		prtd->bits_per_sample = 16;
  		break;

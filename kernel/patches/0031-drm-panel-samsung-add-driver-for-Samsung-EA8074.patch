@@ -39,10 +39,10 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  create mode 100644 drivers/gpu/drm/panel/panel-samsung-ea8074.c
 
 diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
-index 463ae03553..f12039ca32 100644
+index 12688d166d..d8477392b4 100644
 --- a/drivers/gpu/drm/panel/Kconfig
 +++ b/drivers/gpu/drm/panel/Kconfig
-@@ -955,6 +955,22 @@ config DRM_PANEL_SAMSUNG_DB7430
+@@ -957,6 +957,22 @@ config DRM_PANEL_SAMSUNG_DB7430
  	  DB7430 DPI display controller used in such devices as the
  	  LMS397KF04 480x800 DPI panel.
  

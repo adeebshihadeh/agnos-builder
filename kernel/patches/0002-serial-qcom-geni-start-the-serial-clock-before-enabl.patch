@@ -37,7 +37,7 @@ Signed-off-by: Adeeb Shihadeh <adeeb@comma.ai>
  1 file changed, 8 insertions(+)
 
 diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_geni_serial.c
-index 08e29ce979..19b2fe41cd 100644
+index 7d0712e04f..9900e6f9e0 100644
 --- a/drivers/tty/serial/qcom_geni_serial.c
 +++ b/drivers/tty/serial/qcom_geni_serial.c
 @@ -1391,6 +1391,7 @@ static int qcom_geni_serial_port_setup(struct uart_port *uport)

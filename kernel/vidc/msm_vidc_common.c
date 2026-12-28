@@ -18,7 +18,7 @@
 #include <linux/bitops.h>
 #include <asm/div64.h>
 #include "msm_vidc_common.h"
-#include "vidc_hfi_api.h"
+#include "vidc_hfi.h"
 #include "msm_vidc_debug.h"
 #include "msm_vidc_clocks.h"
 
@@ -1742,7 +1742,7 @@ static void handle_event_change(enum hal_command_response cmd, void *data)
 			dprintk(VIDC_ERR,
 				"Failed : No buffer requirements : %x\n",
 					HAL_BUFFER_OUTPUT);
-			return;
+			goto err_no_bufreq;
 		}
 
 		bufreq->buffer_count_min = event_notify->capture_buf_count;
@@ -1753,7 +1753,7 @@ static void handle_event_change(enum hal_command_response cmd, void *data)
 			dprintk(VIDC_ERR,
 				"Failed : No buffer requirements : %x\n",
 					HAL_BUFFER_OUTPUT2);
-			return;
+			goto err_no_bufreq;
 		}
 
 		bufreq->buffer_count_min = event_notify->capture_buf_count;
@@ -1765,7 +1765,7 @@ static void handle_event_change(enum hal_command_response cmd, void *data)
 			dprintk(VIDC_ERR,
 				"Failed : No buffer requirements : %x\n",
 					HAL_BUFFER_OUTPUT);
-			return;
+			goto err_no_bufreq;
 		}
 		bufreq->buffer_count_min = event_notify->capture_buf_count;
 	}
@@ -1795,6 +1795,11 @@ static void handle_event_change(enum hal_command_response cmd, void *data)
 	}
 
 err_bad_event:
+	put_inst(inst);
+	return;
+
+err_no_bufreq:
+	mutex_unlock(&inst->lock);
 	put_inst(inst);
 }
 
@@ -2240,27 +2245,31 @@ void msm_comm_session_clean(struct msm_vidc_inst *inst)
 {
 	int rc = 0;
 	struct hfi_device *hdev = NULL;
+	struct hal_session *session;
 
 	if (!inst || !inst->core || !inst->core->device) {
 		dprintk(VIDC_ERR, "%s invalid params\n", __func__);
 		return;
 	}
-	if (!inst->session) {
-		dprintk(VIDC_DBG, "%s: inst %pK session already cleaned\n",
-			__func__, inst);
-		return;
-	}
 
 	hdev = inst->core->device;
 	mutex_lock(&inst->lock);
+	session = inst->session;
+	if (!session) {
+		dprintk(VIDC_DBG, "%s: inst %pK session already cleaned\n",
+			__func__, inst);
+		mutex_unlock(&inst->lock);
+		return;
+	}
 	dprintk(VIDC_DBG, "%s: inst %pK\n", __func__, inst);
-	rc = call_hfi_op(hdev, session_clean,
-			(void *)inst->session);
+	rc = call_hfi_op(hdev, session_clean, session);
 	if (rc) {
 		dprintk(VIDC_ERR,
 			"Session clean failed :%pK\n", inst);
 	}
 	inst->session = NULL;
+	/* Other threads can still have the pointer, so it goes with inst */
+	list_add(&session->list, &inst->old_sessions);
 	mutex_unlock(&inst->lock);
 }
 
@@ -2945,6 +2954,12 @@ int msm_comm_check_core_init(struct msm_vidc_core *core)
 				core->id, core->state);
 		goto exit;
 	}
+	/* An error of another session can shut it down before we get here */
+	if (core->state == VIDC_CORE_UNINIT) {
+		dprintk(VIDC_ERR, "Video core: %d was shut down\n", core->id);
+		rc = -EIO;
+		goto exit;
+	}
 	dprintk(VIDC_DBG, "Waiting for SYS_INIT_DONE\n");
 	rc = wait_for_completion_timeout(
 		&core->completions[SYS_MSG_INDEX(HAL_SYS_INIT_DONE)],
@@ -2995,6 +3010,7 @@ static int msm_comm_init_core(struct msm_vidc_inst *inst)
 				core->id, core->state);
 		goto core_already_inited;
 	}
+	/* These stay after a failure, a late response can still read them */
 	if (!core->capabilities) {
 		core->capabilities = kzalloc(VIDC_MAX_SESSIONS *
 				sizeof(struct msm_vidc_capability), GFP_KERNEL);
@@ -3003,14 +3019,12 @@ static int msm_comm_init_core(struct msm_vidc_inst *inst)
 				"%s: failed to allocate capabilities\n",
 				__func__);
 			rc = -ENOMEM;
-			goto fail_cap_alloc;
+			goto fail_core_init;
 		}
-	} else {
-		dprintk(VIDC_WARN,
-			"%s: capabilities memory is expected to be freed\n",
-			__func__);
 	}
 	dprintk(VIDC_DBG, "%s: core %pK\n", __func__, core);
+	/* Nobody may have waited for the last one */
+	reinit_completion(&core->completions[SYS_MSG_INDEX(HAL_SYS_INIT_DONE)]);
 	rc = call_hfi_op(hdev, core_init, hdev->hfi_device_data);
 	if (rc) {
 		dprintk(VIDC_ERR, "Failed to init core, id = %d\n",
@@ -3028,9 +3042,6 @@ core_already_inited:
 	return rc;
 
 fail_core_init:
-	kfree(core->capabilities);
-fail_cap_alloc:
-	core->capabilities = NULL;
 	core->state = VIDC_CORE_UNINIT;
 	mutex_unlock(&core->lock);
 	return rc;
@@ -5652,6 +5663,15 @@ int msm_vidc_check_session_supported(struct msm_vidc_inst *inst)
 			rotation, output_width, output_height);
 	}
 
+	/* The firmware gets this size too */
+	if (!rc && (input_width > capability->width.max ||
+		(u64)input_width * input_height >
+		(u64)capability->width.max * capability->height.max)) {
+		dprintk(VIDC_ERR, "Unsupported input WxH = (%u)x(%u)\n",
+			input_width, input_height);
+		rc = -ENOTSUPP;
+	}
+
 	if (!rc) {
 		if (output_width < capability->width.min ||
 			output_height < capability->height.min) {
@@ -6499,10 +6519,12 @@ struct msm_vidc_buffer *msm_comm_get_vidc_buffer(struct msm_vidc_inst *inst,
 		msm_smem_put_dma_buf((struct dma_buf *)dma_planes[i]);
 	}
 
+	/* The same dma_buf on the other port is another buffer */
 	mutex_lock(&inst->registeredbufs.lock);
 	if (inst->session_type == MSM_VIDC_DECODER) {
 		list_for_each_entry(mbuf, &inst->registeredbufs.list, list) {
-			if (msm_comm_compare_dma_planes(inst, mbuf,
+			if (mbuf->vvb.vb2_buf.type == vb2->type &&
+				msm_comm_compare_dma_planes(inst, mbuf,
 					dma_planes)) {
 				found = true;
 				break;
@@ -6516,7 +6538,8 @@ struct msm_vidc_buffer *msm_comm_get_vidc_buffer(struct msm_vidc_inst *inst,
 		 * fd so that it will be treated as new msm_vidc_buffer.
 		 */
 		list_for_each_entry(mbuf, &inst->registeredbufs.list, list) {
-			if (msm_comm_compare_vb2_planes(inst, mbuf, vb2)) {
+			if (mbuf->vvb.vb2_buf.type == vb2->type &&
+				msm_comm_compare_vb2_planes(inst, mbuf, vb2)) {
 				found = true;
 				break;
 			}
@@ -6575,7 +6598,8 @@ struct msm_vidc_buffer *msm_comm_get_vidc_buffer(struct msm_vidc_inst *inst,
 			 */
 			list_for_each_entry(temp, &inst->registeredbufs.list,
 						list) {
-				if (msm_comm_compare_dma_plane(inst, temp,
+				if (temp->vvb.vb2_buf.type == vb2->type &&
+					msm_comm_compare_dma_plane(inst, temp,
 						dma_planes, 0)) {
 					found_plane0 = true;
 					break;
@@ -6634,8 +6658,8 @@ void msm_comm_put_vidc_buffer(struct msm_vidc_inst *inst,
 	mutex_lock(&inst->registeredbufs.lock);
 	/* check if mbuf was not removed by any chance */
 	list_for_each_entry(temp, &inst->registeredbufs.list, list) {
-		if (msm_comm_compare_vb2_planes(inst, mbuf,
-				&temp->vvb.vb2_buf)) {
+		/* Another buffer can have the same planes */
+		if (temp == mbuf) {
 			found = true;
 			break;
 		}
@@ -6689,8 +6713,8 @@ void handle_release_buffer_reference(struct msm_vidc_inst *inst,
 	found = false;
 	/* check if mbuf was not removed by any chance */
 	list_for_each_entry(temp, &inst->registeredbufs.list, list) {
-		if (msm_comm_compare_vb2_planes(inst, mbuf,
-				&temp->vvb.vb2_buf)) {
+		/* Another buffer can have the same planes */
+		if (temp == mbuf) {
 			found = true;
 			break;
 		}
@@ -6731,7 +6755,8 @@ void handle_release_buffer_reference(struct msm_vidc_inst *inst,
 	 */
 	found = false;
 	list_for_each_entry(temp, &inst->registeredbufs.list, list) {
-		if (msm_comm_compare_vb2_plane(inst, mbuf,
+		if (temp->vvb.vb2_buf.type == mbuf->vvb.vb2_buf.type &&
+			msm_comm_compare_vb2_plane(inst, mbuf,
 				&temp->vvb.vb2_buf, 0)) {
 			/* in case 2 mbuf is off the list already */
 			mbuf = temp;

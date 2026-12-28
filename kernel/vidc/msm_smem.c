@@ -33,25 +33,23 @@ struct smem_client {
  * Mapping a frame costs an IOMMU map and a cache pass over all of it, and
  * clients queue the same few buffers over and over. So a buffer stays mapped
  * when the client gets it back, and only the bytes in use are synced.
+ *
+ * All of them are mapped for reading and writing, as downstream did. Writing to
+ * a read-only one makes the codec report a NOC error, and it can stay dead until
+ * a reboot.
  */
 struct smem_mapping {
 	struct list_head list;
 	struct dma_buf *dma_buf;
 	struct dma_buf_attachment *attach;
 	struct sg_table *sgt;
-	enum dma_data_direction dir;
+	bool input;
 	int users;
 };
 
-static enum dma_data_direction smem_direction(enum hal_buffer buffer_type)
+static bool smem_is_input(enum hal_buffer buffer_type)
 {
-	/*
-	 * Nothing writes to these. It also matters when they get unmapped:
-	 * that must not discard what the CPU wrote since the last frame.
-	 */
-	if (buffer_type & (HAL_BUFFER_INPUT | HAL_BUFFER_EXTRADATA_INPUT))
-		return DMA_TO_DEVICE;
-	return DMA_BIDIRECTIONAL;
+	return buffer_type & (HAL_BUFFER_INPUT | HAL_BUFFER_EXTRADATA_INPUT);
 }
 
 static void smem_free_mapping(struct smem_mapping *map)
@@ -61,10 +59,10 @@ static void smem_free_mapping(struct smem_mapping *map)
 	 * Unmapping discards what is in the CPU's caches, and the CPU may have
 	 * written to the buffer since the client got it back.
 	 */
-	if (map->dir == DMA_BIDIRECTIONAL)
-		dma_sync_sgtable_for_device(map->attach->dev, map->sgt,
-				map->dir);
-	dma_buf_unmap_attachment_unlocked(map->attach, map->sgt, map->dir);
+	dma_sync_sgtable_for_device(map->attach->dev, map->sgt,
+			DMA_BIDIRECTIONAL);
+	dma_buf_unmap_attachment_unlocked(map->attach, map->sgt,
+			DMA_BIDIRECTIONAL);
 	dma_buf_detach(map->dma_buf, map->attach);
 	dma_buf_put(map->dma_buf);
 	kfree(map);
@@ -72,7 +70,7 @@ static void smem_free_mapping(struct smem_mapping *map)
 
 /* Takes over the caller's reference to dma_buf, unless it fails */
 static struct smem_mapping *smem_new_mapping(struct smem_client *client,
-		struct dma_buf *dma_buf, enum dma_data_direction dir)
+		struct dma_buf *dma_buf, bool input)
 {
 	struct smem_mapping *map;
 	int rc;
@@ -82,14 +80,15 @@ static struct smem_mapping *smem_new_mapping(struct smem_client *client,
 		return ERR_PTR(-ENOMEM);
 
 	map->dma_buf = dma_buf;
-	map->dir = dir;
+	map->input = input;
 	map->attach = dma_buf_attach(dma_buf, client->dev);
 	if (IS_ERR(map->attach)) {
 		rc = PTR_ERR(map->attach);
 		goto fail_attach;
 	}
 
-	map->sgt = dma_buf_map_attachment_unlocked(map->attach, dir);
+	map->sgt = dma_buf_map_attachment_unlocked(map->attach,
+			DMA_BIDIRECTIONAL);
 	if (IS_ERR(map->sgt)) {
 		rc = PTR_ERR(map->sgt);
 		goto fail_map;
@@ -107,7 +106,8 @@ static struct smem_mapping *smem_new_mapping(struct smem_client *client,
 	return map;
 
 fail_nents:
-	dma_buf_unmap_attachment_unlocked(map->attach, map->sgt, dir);
+	dma_buf_unmap_attachment_unlocked(map->attach, map->sgt,
+			DMA_BIDIRECTIONAL);
 fail_map:
 	dma_buf_detach(dma_buf, map->attach);
 fail_attach:
@@ -160,13 +160,24 @@ void msm_smem_put_dma_buf(void *dma_buf)
 	dma_buf_put((struct dma_buf *)dma_buf);
 }
 
+static int smem_check_size(struct smem_mapping *map, struct msm_smem *smem)
+{
+	u64 end = (u64)smem->offset + smem->size;
+
+	if (end <= sg_dma_len(map->sgt->sgl))
+		return 0;
+
+	dprintk(VIDC_ERR, "%s: buffer has %u bytes, needs %llu\n",
+		__func__, sg_dma_len(map->sgt->sgl), end);
+	return -EINVAL;
+}
+
 int msm_smem_map_dma_buf(struct msm_vidc_inst *inst, struct msm_smem *smem)
 {
 	struct smem_client *client;
 	struct smem_mapping *map;
 	struct dma_buf *dma_buf;
-	enum dma_data_direction dir;
-	u64 end;
+	bool input;
 	int rc = 0;
 
 	if (!inst || !inst->mem_client || !smem) {
@@ -176,25 +187,27 @@ int msm_smem_map_dma_buf(struct msm_vidc_inst *inst, struct msm_smem *smem)
 	}
 
 	if (smem->refcount) {
-		smem->refcount++;
+		rc = smem_check_size(smem->handle, smem);
+		if (!rc)
+			smem->refcount++;
 		return rc;
 	}
 
 	client = inst->mem_client;
-	dir = smem_direction(smem->buffer_type);
+	input = smem_is_input(smem->buffer_type);
 	dma_buf = msm_smem_get_dma_buf(smem->fd);
 	if (!dma_buf)
 		return -EINVAL;
 
 	mutex_lock(&client->lock);
 	list_for_each_entry(map, &client->mappings, list) {
-		if (map->dma_buf == dma_buf && map->dir == dir) {
+		if (map->dma_buf == dma_buf && map->input == input) {
 			dma_buf_put(dma_buf);
 			goto found;
 		}
 	}
 	smem_evict_mappings(client);
-	map = smem_new_mapping(client, dma_buf, dir);
+	map = smem_new_mapping(client, dma_buf, input);
 	if (IS_ERR(map)) {
 		rc = PTR_ERR(map);
 		dprintk(VIDC_ERR, "Failed to map buffer: %d\n", rc);
@@ -203,13 +216,9 @@ int msm_smem_map_dma_buf(struct msm_vidc_inst *inst, struct msm_smem *smem)
 	}
 
 found:
-	end = (u64)smem->offset + smem->size;
-	if (end > sg_dma_len(map->sgt->sgl)) {
-		dprintk(VIDC_ERR, "%s: buffer has %u bytes, needs %llu\n",
-			__func__, sg_dma_len(map->sgt->sgl), end);
-		rc = -EINVAL;
+	rc = smem_check_size(map, smem);
+	if (rc)
 		goto exit;
-	}
 
 	map->users++;
 	smem->dma_buf = map->dma_buf;
@@ -266,12 +275,12 @@ int msm_smem_unmap_dma_buf(struct msm_vidc_inst *inst, struct msm_smem *smem)
 void msm_smem_release_mappings(struct smem_client *client,
 		enum hal_buffer buffer_type)
 {
-	enum dma_data_direction dir = smem_direction(buffer_type);
+	bool input = smem_is_input(buffer_type);
 	struct smem_mapping *map, *next;
 
 	mutex_lock(&client->lock);
 	list_for_each_entry_safe(map, next, &client->mappings, list) {
-		if (!map->users && map->dir == dir)
+		if (!map->users && map->input == input)
 			smem_free_mapping(map);
 	}
 	mutex_unlock(&client->lock);
@@ -298,10 +307,10 @@ static void smem_sync(struct device *dev, struct smem_mapping *map,
 			continue;
 		if (cache_op == SMEM_CACHE_INVALIDATE)
 			dma_sync_single_for_cpu(dev, base + from, to - from,
-					map->dir);
+					DMA_BIDIRECTIONAL);
 		else
 			dma_sync_single_for_device(dev, base + from, to - from,
-					map->dir);
+					DMA_BIDIRECTIONAL);
 	}
 }
 

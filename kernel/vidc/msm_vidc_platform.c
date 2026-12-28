@@ -139,6 +139,8 @@ int read_platform_resources(struct msm_vidc_core *core,
 	res->never_unload_fw = true;
 	res->msm_vidc_pwr_collapse_delay = 1500;
 	res->msm_vidc_hw_rsp_timeout = 1000;
+	/* Rules out every CPU idle state but WFI, like the camera driver */
+	res->pm_qos_latency_us = 100;
 
 	res->regulator_set.regulator_tbl = devm_kmemdup(&pdev->dev,
 			sdm845_regulators, sizeof(sdm845_regulators), GFP_KERNEL);

@@ -1479,9 +1479,6 @@ static void __session_clean(struct hal_session *session)
 			break;
 		}
 	}
-	/* Poison the session handle with zeros */
-	*session = (struct hal_session){ {0} };
-	kfree(session);
 }
 
 static int venus_hfi_session_clean(void *session)
@@ -1551,16 +1548,17 @@ static int venus_hfi_session_init(void *device, void *session_id,
 		goto err_session_init_fail;
 	}
 
-	*new_session = s;
 	if (__iface_cmdq_write(dev, &pkt))
 		goto err_session_init_fail;
 
+	*new_session = s;
 	mutex_unlock(&dev->lock);
 	return 0;
 
 err_session_init_fail:
 	if (s)
 		__session_clean(s);
+	kfree(s);
 	*new_session = NULL;
 	mutex_unlock(&dev->lock);
 	return -EINVAL;
@@ -2917,6 +2915,10 @@ static int __venus_power_on(struct venus_hfi_device *device)
 	if (__enable_hw_power_collapse(device))
 		dprintk(VIDC_ERR, "Failed to enabled inter-frame PC\n");
 
+	/* Off again once the core was idle for msm_vidc_pwr_collapse_delay */
+	cpu_latency_qos_add_request(&device->qos,
+			device->res->pm_qos_latency_us);
+
 	return rc;
 
 fail_enable_clks:
@@ -2933,6 +2935,8 @@ static void __venus_power_off(struct venus_hfi_device *device)
 {
 	if (!device->power_enabled)
 		return;
+
+	cpu_latency_qos_remove_request(&device->qos);
 
 	if (!(device->intr_status & VIDC_WRAPPER_INTR_STATUS_A2HWD_BMSK))
 		disable_irq_nosync(device->hal_data->irq);

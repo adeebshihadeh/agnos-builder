@@ -17,6 +17,7 @@
 #include <linux/clk.h>
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
+#include <linux/pm_qos.h>
 #include <linux/spinlock.h>
 #include "vidc_hfi_api.h"
 #include "vidc_hfi_helper.h"
@@ -231,6 +232,7 @@ struct venus_hfi_device {
 	u8 *raw_packet;
 	unsigned int skip_pc_count;
 	struct msm_vidc_capability *sys_init_capabilities;
+	struct pm_qos_request qos;
 };
 
 int vidc_firmware_load(struct msm_vidc_platform_resources *res);

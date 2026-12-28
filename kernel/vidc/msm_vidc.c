@@ -21,7 +21,7 @@
 #include "msm_venc.h"
 #include "msm_vidc_common.h"
 #include <linux/delay.h>
-#include "vidc_hfi_api.h"
+#include "vidc_hfi.h"
 #include "msm_vidc_clocks.h"
 #include <linux/dma-buf.h>
 
@@ -222,9 +222,15 @@ int msm_vidc_query_ctrl(void *instance, struct v4l2_queryctrl *ctrl)
 int msm_vidc_s_fmt(void *instance, struct v4l2_format *f)
 {
 	struct msm_vidc_inst *inst = instance;
+	struct buf_queue *q;
 
 	if (!inst || !f)
 		return -EINVAL;
+
+	/* The buffers wouldn't fit any more, and the hardware may be using them */
+	q = msm_comm_get_vb2q(inst, f->type);
+	if (q && vb2_is_busy(&q->vb2_bufq))
+		return -EBUSY;
 
 	if (inst->session_type == MSM_VIDC_DECODER)
 		return msm_vdec_s_fmt(instance, f);
@@ -778,8 +784,12 @@ static int msm_vidc_queue_setup(struct vb2_queue *q,
 			*num_buffers > MAX_NUM_OUTPUT_BUFFERS)
 			bufreq->buffer_count_actual = *num_buffers =
 				MIN_NUM_OUTPUT_BUFFERS;
-		for (i = 0; i < *num_planes; i++)
+		for (i = 0; i < *num_planes; i++) {
 			sizes[i] = inst->bufq[OUTPUT_PORT].plane_sizes[i];
+			/* Not known before S_FMT */
+			if (!sizes[i])
+				return -EINVAL;
+		}
 
 		bufreq->buffer_count_actual = *num_buffers;
 		rc = set_buffer_count(inst, bufreq->buffer_count_min_host,
@@ -811,8 +821,12 @@ static int msm_vidc_queue_setup(struct vb2_queue *q,
 			bufreq->buffer_count_actual = *num_buffers =
 				MIN_NUM_CAPTURE_BUFFERS;
 
-		for (i = 0; i < *num_planes; i++)
+		for (i = 0; i < *num_planes; i++) {
 			sizes[i] = inst->bufq[CAPTURE_PORT].plane_sizes[i];
+			/* Not known before S_FMT */
+			if (!sizes[i])
+				return -EINVAL;
+		}
 
 		bufreq->buffer_count_actual = *num_buffers;
 		rc = set_buffer_count(inst, bufreq->buffer_count_min_host,
@@ -1671,6 +1685,8 @@ void *msm_vidc_open(int core_id, int session_type, struct file *filp)
 	INIT_MSM_VIDC_LIST(&inst->etb_data);
 	INIT_MSM_VIDC_LIST(&inst->fbd_data);
 
+	INIT_LIST_HEAD(&inst->old_sessions);
+
 	kref_init(&inst->kref);
 
 	inst->session_type = session_type;
@@ -1705,6 +1721,11 @@ void *msm_vidc_open(int core_id, int session_type, struct file *filp)
 		rc = msm_venc_ctrl_init(inst, &msm_vidc_ctrl_ops);
 	}
 
+	if (rc)
+		goto fail_bufq_capture;
+
+	/* For the default codec, until S_FMT picks one */
+	rc = msm_comm_init_clocks_and_bus_data(inst);
 	if (rc)
 		goto fail_bufq_capture;
 
@@ -1856,6 +1877,7 @@ static void msm_vidc_cleanup_instance(struct msm_vidc_inst *inst)
 int msm_vidc_destroy(struct msm_vidc_inst *inst)
 {
 	struct msm_vidc_core *core;
+	struct hal_session *session, *next;
 	int i = 0;
 
 	if (!inst || !inst->core) {
@@ -1877,6 +1899,9 @@ int msm_vidc_destroy(struct msm_vidc_inst *inst)
 		vb2_queue_release(&inst->bufq[i].vb2_bufq);
 
 	msm_comm_ctrl_deinit(inst);
+
+	list_for_each_entry_safe(session, next, &inst->old_sessions, list)
+		kfree(session);
 
 	DEINIT_MSM_VIDC_LIST(&inst->scratchbufs);
 	DEINIT_MSM_VIDC_LIST(&inst->persistbufs);

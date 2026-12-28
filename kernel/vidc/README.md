@@ -13,6 +13,9 @@ was kept: SDM845, H.264 and HEVC, no protected content (see the git log).
   side. `msm_vidc_common.c` runs each session's state machine.
 - `venus_hfi.c` powers the video core and talks to its firmware.
   `hfi_packetization.c` and `hfi_response_handler.c` are the messages.
+- While the core is powered, `venus_hfi.c` keeps the CPUs out of deep idle with a
+  100 us PM QoS request. Without it each frame waits for a CPU to wake up, and
+  decoding is a third slower. The core powers off 1.5 s after the last command.
 - `msm_vidc_clocks.c` picks the clock rate, and `msm_vidc_bus.c` the memory
   bandwidth.
 - `msm_smem.c` maps the clients' dma-bufs. A mapping is kept until the client

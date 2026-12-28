@@ -44,17 +44,31 @@ for file in "${files[@]}"; do
   zstd -q -d "root/lib/firmware/$file.zst" -o "$firmware/$file"
 done
 
+encoder_revision=6e3ee2446a19e7f2b245b8d45174885d5c0614f0
+encoder_url="https://raw.githubusercontent.com/qca/qca-swiss-army-knife/$encoder_revision/tools/scripts/ath10k"
+curl -fsSLO "$encoder_url/ath10k-bdencoder" -O "$encoder_url/ath10k-fwencoder"
+sha256sum -c - <<EOF
+c4ae62fe60a94299f42186983ce17cb4ea6a067e743f79ca21f488ad5990567d  ath10k-bdencoder
+2dbc479804c6a2622c563d9942bc8d222668baad98187a1b12acc436519d43ee  ath10k-fwencoder
+EOF
+
 # The comma board data files aren't in linux-firmware yet. Add them to the
 # board-2.bin container under the variants the devicetrees ask for.
-bdencoder_revision=6e3ee2446a19e7f2b245b8d45174885d5c0614f0
-curl -fsSLO "https://raw.githubusercontent.com/qca/qca-swiss-army-knife/$bdencoder_revision/tools/scripts/ath10k/ath10k-bdencoder"
-echo "c4ae62fe60a94299f42186983ce17cb4ea6a067e743f79ca21f488ad5990567d  ath10k-bdencoder" | sha256sum -c -
 for device in mici tizi; do
   python3 ath10k-bdencoder -a "$firmware/ath10k/WCN3990/hw1.0/board-2.bin" "/tmp/agnos/ath10k/comma-$device.bin" \
     "bus=snoc,qmi-board-id=ff,qmi-chip-id=30214,variant=comma-$device" > /dev/null
 done
+
+# linux-firmware's file doesn't say that the firmware supports protected
+# management frames (802.11w). Without mfp-support ath10k doesn't turn them on
+# in the firmware, and networks that use them get no aggregation: much slower.
+python3 ath10k-fwencoder --modify --timestamp=1539237028 \
+  --features=wowlan,mgmt-tx-by-ref,non-bmi,mfp-support "$firmware/ath10k/WCN3990/hw1.0/firmware-5.bin"
+echo "5a2be7e78fea5997be65af401e13d5a0832b960680c73b08a4a4359765441db6  $firmware/ath10k/WCN3990/hw1.0/firmware-5.bin" | sha256sum -c -
+
 cat >> "$doc/SOURCES" <<EOF
-qca-swiss-army-knife $bdencoder_revision ath10k-bdencoder, adding comma's board data:
+qca-swiss-army-knife $encoder_revision ath10k-fwencoder, adding mfp-support to firmware-5.bin
+qca-swiss-army-knife $encoder_revision ath10k-bdencoder, adding comma's board data:
   comma-mici: bdwlan.b01 from agnos-builder usr/comma/wlan, last changed in 94fc1d05
   comma-tizi: bdwlan.b00 from agnos-builder usr/comma/wlan, last changed in 0a49bcec
 EOF

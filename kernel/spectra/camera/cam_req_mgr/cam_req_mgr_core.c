@@ -2299,6 +2299,7 @@ end:
 static int __cam_req_mgr_unlink(struct cam_req_mgr_core_link *link)
 {
 	int rc;
+	void *payload;
 
 	mutex_lock(&link->lock);
 	spin_lock_bh(&link->link_state_spin_lock);
@@ -2309,12 +2310,10 @@ static int __cam_req_mgr_unlink(struct cam_req_mgr_core_link *link)
 	spin_unlock_bh(&link->link_state_spin_lock);
 	__cam_req_mgr_print_req_tbl(&link->req);
 
-	/* Destroy workq payload data */
-	kfree(link->workq->task.pool[0].payload);
-	link->workq->task.pool[0].payload = NULL;
-
-	/* Destroy workq of link */
+	/* Destroy workq of link. Tasks still in it use the payload */
+	payload = link->workq->task.pool[0].payload;
 	cam_req_mgr_workq_destroy(&link->workq);
+	kfree(payload);
 
 	/* Cleanup request tables and unlink devices */
 	rc = __cam_req_mgr_destroy_link_info(link);
@@ -2358,7 +2357,7 @@ int cam_req_mgr_destroy_session(
 		goto end;
 
 	}
-	mutex_lock(&cam_session->lock);
+	/* no session lock here: unlink waits for the link's worker, which takes it. crm_lock keeps the links */
 	if (cam_session->num_links) {
 		CAM_DBG(CAM_CRM, "destroy session %x num_active_links %d",
 			ses_info->session_hdl,
@@ -2372,11 +2371,10 @@ int cam_req_mgr_destroy_session(
 
 			/* Ignore return value since session is going away */
 			__cam_req_mgr_unlink(link);
-			__cam_req_mgr_free_link(link);
+			__cam_req_mgr_unreserve_link(cam_session, link);
 		}
 	}
 	list_del(&cam_session->entry);
-	mutex_unlock(&cam_session->lock);
 	mutex_destroy(&cam_session->lock);
 	kfree(cam_session);
 
